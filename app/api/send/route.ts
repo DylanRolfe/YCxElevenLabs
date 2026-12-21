@@ -5,7 +5,11 @@
 
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import QRCode from "qrcode";
+import { getThread, saveThread, type MailMessage } from "@/lib/catalog";
 import { TALK_LINK_PLACEHOLDER, talkLink } from "@/lib/links";
+import { readTag } from "@/lib/owner";
+import { requireUserId } from "@/lib/session";
 import { getLead, serverSupabase, updateLead } from "@/lib/supabase-server";
 import type { Lead } from "@/lib/types";
 
@@ -37,6 +41,10 @@ function buildBody(lead: Lead, origin: string): string {
 export async function POST(req: Request) {
   let claimedId: string | null = null;
   try {
+    const userId = await requireUserId();
+    if (!userId) {
+      return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+    }
     const { leadId, approve } = await req.json();
     if (!leadId) {
       return NextResponse.json({ error: "leadId is required" }, { status: 400 });
@@ -49,7 +57,7 @@ export async function POST(req: Request) {
         .from("leads")
         .update({ status: "approved" })
         .eq("id", leadId)
-        .eq("status", "rehearsed");
+        .in("status", ["drafted", "rehearsed"]);
       if (approveErr) throw new Error(approveErr.message);
     }
 
@@ -64,6 +72,11 @@ export async function POST(req: Request) {
     }
     if (current.status === "approved" && !mock && !current.contact_email) {
       return NextResponse.json({ error: "Lead has no contact email." }, { status: 400 });
+    }
+
+    const tag = readTag(current.company_summary);
+    if (tag && tag.userId !== userId) {
+      return NextResponse.json({ error: "That lead belongs to another account." }, { status: 403 });
     }
 
     // Atomic claim approved -> sent. This is the human-approval gate, and it
@@ -88,10 +101,16 @@ export async function POST(req: Request) {
 
     const subject = lead.email_subject || `A note from ${lead.seller_name || "us"}`;
     const text = buildBody(lead, new URL(req.url).origin);
+    const link = talkLink(lead.id, new URL(req.url).origin);
+    const qr = await QRCode.toBuffer(link, { width: 360, margin: 1 });
+    const html = `${text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/\n/g, "<br>")}<p>Scan this code to talk with the AI assistant:</p><img src="cid:talkqr" alt="AI call" width="180" height="180"/>`;
 
     if (mock) {
       console.log(
-        `[send] MOCK (Gmail not configured)\nTo: ${lead.contact_email}\nSubject: ${subject}\n\n${text}\n`,
+        `[send] MOCK (Gmail not configured)\nTo: ${lead.contact_email}\nSubject: ${subject}\nQR attached\n\n${text}\n`,
       );
     } else {
       const transport = nodemailer.createTransport({
@@ -103,8 +122,21 @@ export async function POST(req: Request) {
         to: lead.contact_email!,
         subject,
         text,
+        html,
+        attachments: [{ filename: "ai-call.png", content: qr, cid: "talkqr" }],
       });
     }
+
+    const prior = await getThread(userId, lead.id);
+    const outbound: MailMessage = {
+      id: crypto.randomUUID(),
+      direction: "outbound",
+      subject,
+      body: text,
+      status: "sent",
+      createdAt: new Date().toISOString(),
+    };
+    await saveThread(userId, lead.id, [...prior, outbound]);
 
     return NextResponse.json({ mock, lead });
   } catch (e) {

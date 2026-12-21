@@ -57,6 +57,11 @@ export function AppShell({
               <span className="h-1.5 w-1.5 rounded-full bg-signal" />
               Nothing sends without your approval
             </p>
+            <form action="/auth/signout" method="post">
+              <button className="text-xs text-muted underline" type="submit">
+                Sign out
+              </button>
+            </form>
             <div className="flex min-w-0 items-center gap-2 rounded-full border border-line bg-raised py-1 pr-3 pl-1">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-semibold text-canvas">
                 {name.charAt(0).toUpperCase()}

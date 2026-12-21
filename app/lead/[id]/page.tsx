@@ -24,9 +24,11 @@ import {
   Pill,
 } from "@/components/ui";
 import { talkLink } from "@/lib/links";
+import { visibleSummary } from "@/lib/owner";
 import { supabase } from "@/lib/supabase";
 import { STATUSES, type Lead } from "@/lib/types";
 import { LeadCard } from "./LeadCard";
+import { EmailThread } from "@/components/EmailThread";
 
 const POLL_MS = 3000;
 
@@ -97,12 +99,6 @@ export default function LeadDetail() {
       await postJson("/api/draft", { leadId: id });
     });
 
-  const rehearse = () =>
-    run("rehearse", async () => {
-      const result = await postJson("/api/rehearse", { leadId: id });
-      setNote(result.message || null);
-    });
-
   // The only path to sending: a human clicks this button.
   const approveAndSend = () =>
     run("send", async () => {
@@ -147,7 +143,7 @@ export default function LeadDetail() {
 
   const primary = {
     found: { label: "Draft email", busyLabel: "Drafting...", key: "draft", onClick: draft },
-    drafted: { label: "Rehearse", busyLabel: "Rehearsing...", key: "rehearse", onClick: rehearse },
+    drafted: { label: "Confirm and send", busyLabel: "Sending...", key: "send", onClick: approveAndSend },
     rehearsed: { label: "Approve and send", busyLabel: "Sending...", key: "send", onClick: approveAndSend },
     approved: { label: "Send now", busyLabel: "Sending...", key: "send", onClick: sendNow },
     sent: null,
@@ -156,8 +152,7 @@ export default function LeadDetail() {
 
   const statusNote = {
     found: "Next: draft the first email from your brief.",
-    drafted:
-      "Waiting for the buyer panel. It runs on Maritime when configured, or locally with python panel/panel.py.",
+    drafted: "The email is ready. Nothing is sent until you confirm.",
     rehearsed: `Nothing is sent until you click. The email goes to ${lead.contact_email || "the contact"} with the talk link.`,
     approved: "Approved, not sent yet.",
     sent: "Sent. Waiting for the prospect to open the talk link.",
@@ -176,7 +171,7 @@ export default function LeadDetail() {
           </div>
           {lead.company_summary && (
             <p className="mt-2 max-w-2xl text-sm text-muted">
-              {lead.company_summary}
+              {visibleSummary(lead.company_summary)}
             </p>
           )}
         </header>
@@ -392,6 +387,10 @@ export default function LeadDetail() {
               </section>
             )}
           </div>
+        </div>
+
+        <div className="mt-6">
+          <EmailThread leadId={lead.id} />
         </div>
 
         <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
