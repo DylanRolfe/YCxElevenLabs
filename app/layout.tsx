@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AuthRedirect } from "@/components/AuthRedirect";
 import "./globals.css";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
@@ -31,6 +32,7 @@ export default function RootLayout({
       className={`h-full antialiased ${geist.variable} ${geistMono.variable}`}
     >
       <body className="min-h-full bg-canvas font-sans text-ink">
+        <AuthRedirect />
         {children}
       </body>
     </html>

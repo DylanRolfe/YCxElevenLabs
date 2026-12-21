@@ -14,7 +14,7 @@ export const STATUS_LABEL: Record<LeadStatus, string> = {
 export const NEXT_STEP: Record<LeadStatus, { label: string; yours: boolean }> =
   {
     found: { label: "Draft email", yours: true },
-    drafted: { label: "Rehearse on buyer panel", yours: false },
+    drafted: { label: "Confirm and send", yours: true },
     rehearsed: { label: "Review and approve", yours: true },
     approved: { label: "Send email", yours: true },
     sent: { label: "Waiting for the call", yours: false },

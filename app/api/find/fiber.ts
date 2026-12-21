@@ -137,10 +137,14 @@ async function revealWorkEmail(linkedinUrl: string): Promise<string | null> {
 export async function findLeadsWithFiber(
   targetType: string,
   limit = 5,
+  query?: string,
 ): Promise<NewLead[]> {
   const data = await fiberPost(
     "/v1/nlp-search/run",
-    { query: `Owners and founders of ${targetType}`, pageSize: limit },
+    {
+      query: query?.trim() || `Owners and founders of ${targetType}`,
+      pageSize: limit,
+    },
     45_000,
   );
   if (process.env.FIBER_DEBUG) {
